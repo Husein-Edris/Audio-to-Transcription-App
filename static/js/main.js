@@ -14,6 +14,8 @@ const clearBtn = document.getElementById('clear-btn');
 const progressSection = document.getElementById('progress-section');
 const progressFill = document.getElementById('progress-fill');
 const progressText = document.getElementById('progress-text');
+const progressPercentage = document.getElementById('progress-percentage');
+const progressDetails = document.getElementById('progress-details');
 const resultsSection = document.getElementById('results-section');
 const resultsContainer = document.getElementById('results-container');
 const historyContainer = document.getElementById('history-container');
@@ -225,8 +227,12 @@ async function startTranscription() {
         
         const data = await response.json();
         
-        updateProgress(100, 'Transcription completed!');
+        // Start listening to real-time progress updates
+        if (data.session_id) {
+            connectToProgressStream(data.session_id);
+        }
         
+        // Display results when processing is complete
         setTimeout(() => {
             hideSection(progressSection);
             displayResults(data.results);
@@ -239,16 +245,68 @@ async function startTranscription() {
         console.error('Error:', error);
         showToast('Error', `Transcription failed: ${error.message}`, 'error');
         hideSection(progressSection);
-    } finally {
         isProcessing = false;
         uploadBtn.textContent = '🚀 Start Transcription';
         uploadBtn.disabled = false;
     }
 }
 
-function updateProgress(percentage, text) {
+function connectToProgressStream(sessionId) {
+    const eventSource = new EventSource(`/progress/${sessionId}`);
+    
+    eventSource.onmessage = function(event) {
+        try {
+            const data = JSON.parse(event.data);
+            
+            // Build detailed progress message
+            let message = data.message;
+            let details = '';
+            
+            if (data.total_files > 1) {
+                details = `File ${data.current_file} of ${data.total_files}`;
+                if (data.current_filename) {
+                    details += `: ${data.current_filename}`;
+                }
+            } else if (data.current_filename) {
+                details = `Processing: ${data.current_filename}`;
+            }
+            
+            updateProgress(data.progress, message, details);
+            
+            // If complete, finish up
+            if (data.progress >= 100) {
+                setTimeout(() => {
+                    isProcessing = false;
+                    uploadBtn.textContent = '🚀 Start Transcription';
+                    uploadBtn.disabled = false;
+                }, 1000);
+                eventSource.close();
+            }
+            
+        } catch (e) {
+            console.error('Error parsing progress data:', e);
+        }
+    };
+    
+    eventSource.onerror = function(error) {
+        console.error('Progress stream error:', error);
+        eventSource.close();
+        
+        // Fallback to basic completion
+        setTimeout(() => {
+            updateProgress(100, 'Processing completed');
+            isProcessing = false;
+            uploadBtn.textContent = '🚀 Start Transcription';
+            uploadBtn.disabled = false;
+        }, 2000);
+    };
+}
+
+function updateProgress(percentage, text, details = '') {
     progressFill.style.width = percentage + '%';
     progressText.textContent = text;
+    progressPercentage.textContent = Math.round(percentage) + '%';
+    progressDetails.textContent = details;
 }
 
 // Results display

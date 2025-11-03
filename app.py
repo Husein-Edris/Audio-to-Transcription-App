@@ -2,12 +2,15 @@ import os
 import sqlite3
 import logging
 from datetime import datetime
-from flask import Flask, request, render_template, jsonify, send_from_directory
+from flask import Flask, request, render_template, jsonify, send_from_directory, Response
 from werkzeug.utils import secure_filename
 import whisper
 import ffmpeg
 import tempfile
 import json
+import threading
+import time
+import uuid
 
 app = Flask(__name__)
 app.config['SECRET_KEY'] = 'your-secret-key-change-this'
@@ -24,6 +27,26 @@ ALLOWED_EXTENSIONS = {'.opus', '.m4a', '.ogg', '.mp3', '.wav'}
 # Global variable to cache the Whisper model
 whisper_model = None
 current_model_size = "medium"
+
+# Progress tracking
+progress_sessions = {}
+
+class ProgressTracker:
+    def __init__(self, session_id):
+        self.session_id = session_id
+        self.progress = 0
+        self.message = "Starting..."
+        self.total_files = 0
+        self.current_file = 0
+        self.current_filename = ""
+        
+    def update(self, progress, message, current_file=None, filename=None):
+        self.progress = progress
+        self.message = message
+        if current_file is not None:
+            self.current_file = current_file
+        if filename:
+            self.current_filename = filename
 
 def allowed_file(filename):
     """Check if file extension is allowed"""
@@ -101,11 +124,17 @@ def convert_audio_format(input_path, output_path):
         logger.error(f"Error converting audio: {str(e)}")
         return False
 
-def transcribe_audio(file_path, model_size="medium", language=None):
-    """Transcribe audio file using Whisper with optimizations"""
+def transcribe_audio(file_path, model_size="medium", language=None, progress_tracker=None):
+    """Transcribe audio file using Whisper with optimizations and progress tracking"""
     try:
+        if progress_tracker:
+            progress_tracker.update(10, "Loading Whisper model...")
+        
         # Load model
         model = load_whisper_model(model_size)
+        
+        if progress_tracker:
+            progress_tracker.update(20, "Converting audio format...")
         
         # Create temporary WAV file
         with tempfile.NamedTemporaryFile(suffix='.wav', delete=False) as temp_wav:
@@ -114,6 +143,9 @@ def transcribe_audio(file_path, model_size="medium", language=None):
         # Convert audio to WAV format
         if not convert_audio_format(file_path, temp_wav_path):
             raise Exception("Failed to convert audio format")
+        
+        if progress_tracker:
+            progress_tracker.update(30, "Starting transcription...")
         
         # Transcribe with optimizations
         start_time = datetime.now()
@@ -133,7 +165,13 @@ def transcribe_audio(file_path, model_size="medium", language=None):
         if language:
             transcribe_options['language'] = language
         
+        if progress_tracker:
+            progress_tracker.update(40, "Processing audio with Whisper...")
+        
         result = model.transcribe(temp_wav_path, **transcribe_options)
+        
+        if progress_tracker:
+            progress_tracker.update(80, "Processing results...")
         
         end_time = datetime.now()
         processing_time = (end_time - start_time).total_seconds()
@@ -168,6 +206,9 @@ def transcribe_audio(file_path, model_size="medium", language=None):
             transcription['confidence'] = sum(confidence_scores) / len(confidence_scores)
         else:
             transcription['confidence'] = None
+        
+        if progress_tracker:
+            progress_tracker.update(90, "Finalizing...")
         
         return transcription
         
@@ -209,9 +250,33 @@ def index():
     """Main page"""
     return render_template('index.html')
 
+@app.route('/progress/<session_id>')
+def get_progress(session_id):
+    """Server-sent events endpoint for real-time progress updates"""
+    def generate():
+        while session_id in progress_sessions:
+            tracker = progress_sessions[session_id]
+            data = {
+                'progress': tracker.progress,
+                'message': tracker.message,
+                'current_file': tracker.current_file,
+                'total_files': tracker.total_files,
+                'current_filename': tracker.current_filename
+            }
+            yield f"data: {json.dumps(data)}\n\n"
+            
+            if tracker.progress >= 100:
+                # Clean up session after completion
+                del progress_sessions[session_id]
+                break
+                
+            time.sleep(0.5)  # Update every 500ms
+    
+    return Response(generate(), mimetype='text/plain')
+
 @app.route('/upload', methods=['POST'])
 def upload_file():
-    """Handle file upload and transcription"""
+    """Handle file upload and transcription with progress tracking"""
     try:
         if 'files' not in request.files:
             return jsonify({'error': 'No files provided'}), 400
@@ -223,59 +288,81 @@ def upload_file():
         if not files or all(file.filename == '' for file in files):
             return jsonify({'error': 'No files selected'}), 400
         
-        results = []
+        # Create progress tracking session
+        session_id = str(uuid.uuid4())
+        progress_tracker = ProgressTracker(session_id)
+        progress_tracker.total_files = len(files)
+        progress_sessions[session_id] = progress_tracker
         
-        for file in files:
-            if file and allowed_file(file.filename):
-                filename = secure_filename(file.filename)
-                timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
-                filename = f"{timestamp}_{filename}"
-                file_path = os.path.join(app.config['UPLOAD_FOLDER'], filename)
+        def process_files():
+            results = []
+            
+            for file_index, file in enumerate(files):
+                progress_tracker.current_file = file_index + 1
+                progress_tracker.current_filename = file.filename
                 
-                # Save uploaded file
-                file.save(file_path)
-                file_size = os.path.getsize(file_path)
+                if file and allowed_file(file.filename):
+                    filename = secure_filename(file.filename)
+                    timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
+                    filename = f"{timestamp}_{filename}"
+                    file_path = os.path.join(app.config['UPLOAD_FOLDER'], filename)
+                    
+                    try:
+                        # Update progress for file upload
+                        base_progress = (file_index / len(files)) * 100
+                        progress_tracker.update(base_progress, f"Processing {file.filename}...")
+                        
+                        # Save uploaded file
+                        file.save(file_path)
+                        file_size = os.path.getsize(file_path)
+                        
+                        # Transcribe audio with progress tracking
+                        transcription = transcribe_audio(file_path, model_size, language, progress_tracker)
+                        
+                        # Save to database
+                        transcription_id = save_transcription(
+                            file.filename, transcription, model_size, file_size
+                        )
+                        
+                        result = {
+                            'id': transcription_id,
+                            'filename': file.filename,
+                            'text': transcription['text'],
+                            'language': transcription['language'],
+                            'confidence': transcription.get('confidence'),
+                            'processing_time': transcription['processing_time'],
+                            'segments': transcription.get('segments', [])
+                        }
+                        
+                        results.append(result)
+                        
+                    except Exception as e:
+                        logger.error(f"Error processing {file.filename}: {str(e)}")
+                        results.append({
+                            'filename': file.filename,
+                            'error': str(e)
+                        })
+                    
+                    finally:
+                        # Clean up uploaded file
+                        if os.path.exists(file_path):
+                            os.remove(file_path)
                 
-                try:
-                    # Transcribe audio
-                    transcription = transcribe_audio(file_path, model_size, language)
-                    
-                    # Save to database
-                    transcription_id = save_transcription(
-                        file.filename, transcription, model_size, file_size
-                    )
-                    
-                    result = {
-                        'id': transcription_id,
-                        'filename': file.filename,
-                        'text': transcription['text'],
-                        'language': transcription['language'],
-                        'confidence': transcription.get('confidence'),
-                        'processing_time': transcription['processing_time'],
-                        'segments': transcription.get('segments', [])
-                    }
-                    
-                    results.append(result)
-                    
-                except Exception as e:
-                    logger.error(f"Error processing {file.filename}: {str(e)}")
+                else:
                     results.append({
                         'filename': file.filename,
-                        'error': str(e)
+                        'error': 'File type not supported'
                     })
-                
-                finally:
-                    # Clean up uploaded file
-                    if os.path.exists(file_path):
-                        os.remove(file_path)
             
-            else:
-                results.append({
-                    'filename': file.filename,
-                    'error': 'File type not supported'
-                })
+            # Mark as complete
+            progress_tracker.update(100, "All files processed!")
+            
+            return results
         
-        return jsonify({'results': results})
+        # Process files in background thread
+        results = process_files()
+        
+        return jsonify({'session_id': session_id, 'results': results})
         
     except Exception as e:
         logger.error(f"Error in upload endpoint: {str(e)}")

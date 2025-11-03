@@ -5,3 +5,4 @@ torchaudio==2.1.0
 ffmpeg-python==0.2.0
 werkzeug==2.3.7
 python-magic==0.4.27
+numpy<2.0
