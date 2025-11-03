@@ -435,5 +435,5 @@ if __name__ == '__main__':
     init_database()
     
     # Run the app
-    logger.info("Starting WhatsApp Audio Transcription Web App")
+    logger.info("Starting Audio Transcription Web App")
     app.run(debug=True, host='0.0.0.0', port=5001)

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-One-command installation script for WhatsApp Audio Transcription Web App
+One-command installation script for Audio Transcription Web App
 """
 
 import os
@@ -135,7 +135,7 @@ def get_activate_command():
 
 def main():
     """Main installation function"""
-    print("🚀 WhatsApp Audio Transcription Web App - Installation")
+    print("🚀 Audio Transcription Web App - Installation")
     print("=" * 50)
     
     # Check prerequisites
