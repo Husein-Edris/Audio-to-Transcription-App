@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WhatsApp Audio Transcription</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🎧 WhatsApp Audio Transcription</h1>
+            <p>Transcribe your WhatsApp voice messages with AI-powered accuracy</p>
+        </header>
+
+        <main>
+            <!-- Settings Panel -->
+            <div class="settings-panel">
+                <h3>⚙️ Settings</h3>
+                <div class="settings-grid">
+                    <div class="setting-group">
+                        <label for="model-select">Model Size:</label>
+                        <select id="model-select">
+                            <option value="tiny">Tiny (Fast, Lower Accuracy)</option>
+                            <option value="base">Base (Balanced)</option>
+                            <option value="small">Small (Good Balance)</option>
+                            <option value="medium" selected>Medium (Recommended)</option>
+                            <option value="large">Large (Best Accuracy, Slower)</option>
+                        </select>
+                    </div>
+                    <div class="setting-group">
+                        <label for="language-select">Language:</label>
+                        <select id="language-select">
+                            <option value="de" selected>German (Primary)</option>
+                            <option value="en">English</option>
+                            <option value="ar">Arabic</option>
+                            <option value="">Auto-detect</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Upload Area -->
+            <div class="upload-section">
+                <div id="drop-zone" class="drop-zone">
+                    <div class="drop-zone-content">
+                        <div class="upload-icon">📁</div>
+                        <h3>Drag & Drop Audio Files Here</h3>
+                        <p>or <button type="button" id="file-select-btn" class="file-select-btn">Browse Files</button></p>
+                        <div class="supported-formats">
+                            <small>Supported: .opus, .m4a, .ogg, .mp3, .wav (Max 25MB each)</small>
+                        </div>
+                    </div>
+                    <input type="file" id="file-input" multiple accept=".opus,.m4a,.ogg,.mp3,.wav" style="display: none;">
+                </div>
+
+                <div id="file-list" class="file-list" style="display: none;">
+                    <h4>Selected Files:</h4>
+                    <div id="selected-files"></div>
+                    <div class="upload-actions">
+                        <button id="upload-btn" class="btn btn-primary">🚀 Start Transcription</button>
+                        <button id="clear-btn" class="btn btn-secondary">🗑️ Clear All</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Progress Section -->
+            <div id="progress-section" class="progress-section" style="display: none;">
+                <h3>Processing...</h3>
+                <div class="progress-bar">
+                    <div id="progress-fill" class="progress-fill"></div>
+                </div>
+                <div id="progress-text" class="progress-text">Preparing files...</div>
+            </div>
+
+            <!-- Results Section -->
+            <div id="results-section" class="results-section" style="display: none;">
+                <div class="section-header">
+                    <h3>📝 Transcription Results</h3>
+                    <button id="export-all-btn" class="btn btn-secondary">📤 Export All</button>
+                </div>
+                <div id="results-container"></div>
+            </div>
+
+            <!-- History Section -->
+            <div class="history-section">
+                <div class="section-header">
+                    <h3>📚 Recent Transcriptions</h3>
+                    <div>
+                        <button id="refresh-history-btn" class="btn btn-secondary">🔄 Refresh</button>
+                        <button id="delete-history-btn" class="btn" style="background-color: var(--error-color); color: white; margin-left: 0.5rem;">🗑️ Delete All</button>
+                    </div>
+                </div>
+                <div id="history-container">
+                    <div class="loading">Loading history...</div>
+                </div>
+            </div>
+        </main>
+
+        <!-- Statistics Panel -->
+        <div class="stats-panel">
+            <h4>📊 Statistics</h4>
+            <div class="stats-grid">
+                <div class="stat-item">
+                    <span class="stat-value" id="total-files">0</span>
+                    <span class="stat-label">Files Processed</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-value" id="total-time">0s</span>
+                    <span class="stat-label">Total Processing Time</span>
+                </div>
+                <div class="stat-item">
+                    <span class="stat-value" id="avg-accuracy">--</span>
+                    <span class="stat-label">Avg. Confidence</span>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Toast Notifications -->
+    <div id="toast-container" class="toast-container"></div>
+
+    <script src="{{ url_for('static', filename='js/main.js') }}"></script>
+</body>
+</html>
