@@ -354,7 +354,7 @@ function createResultCard(result, index) {
                 </div>
             </div>
             <div class="result-actions">
-                <button class="btn btn-small btn-secondary" onclick="copyToClipboard('${result.text.replace(/'/g, "\\'")}'))" title="Copy to clipboard">📋 Copy</button>
+                <button class="btn btn-small btn-secondary copy-btn" title="Copy to clipboard">📋 Copy</button>
                 <button class="btn btn-small btn-secondary" onclick="exportTranscription(${result.id}, 'txt')" title="Download as TXT file">📄 TXT</button>
                 <button class="btn btn-small btn-secondary" onclick="exportTranscription(${result.id}, 'json')" title="Download as JSON file">📊 JSON</button>
                 <button class="btn btn-small btn-secondary" onclick="exportTranscription(${result.id}, 'srt')" title="Download as SRT subtitle file">🎬 SRT</button>
@@ -362,6 +362,12 @@ function createResultCard(result, index) {
         </div>
         <div class="transcription-text">${result.text}</div>
     `;
+    
+    // Add copy functionality using addEventListener (safer than onclick)
+    const copyBtn = div.querySelector('.copy-btn');
+    copyBtn.addEventListener('click', () => {
+        copyToClipboard(result.text);
+    });
     
     return div;
 }
@@ -424,11 +430,17 @@ function createHistoryItem(item) {
             </div>
         </div>
         <div class="history-actions">
-            <button class="btn btn-small btn-secondary" onclick="copyToClipboard('${item.text.replace(/'/g, "\\'")}'))" title="Copy to clipboard">📋</button>
+            <button class="btn btn-small btn-secondary history-copy-btn" title="Copy to clipboard">📋</button>
             <button class="btn btn-small btn-secondary" onclick="exportTranscription(${item.id}, 'txt')" title="Download as TXT file">📄</button>
             <button class="btn btn-small" style="background-color: var(--error-color); color: white;" onclick="deleteIndividualHistory(${item.id})" title="Delete transcription">🗑️</button>
         </div>
     `;
+    
+    // Add copy functionality using addEventListener (safer than onclick)
+    const copyBtn = div.querySelector('.history-copy-btn');
+    copyBtn.addEventListener('click', () => {
+        copyToClipboard(item.text);
+    });
     
     return div;
 }
