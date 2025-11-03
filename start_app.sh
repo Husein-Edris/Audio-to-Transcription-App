@@ -1,8 +1,8 @@
 #!/bin/bash
 
-# WhatsApp Audio Transcription Web App Startup Script
+# Audio Transcription Web App Startup Script
 
-echo "🚀 Starting WhatsApp Audio Transcription Web App..."
+echo "🚀 Starting Audio Transcription Web App..."
 
 # Check if virtual environment exists
 if [ ! -d "venv" ]; then

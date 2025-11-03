@@ -71,8 +71,6 @@ Everything runs on your computer. No data is sent anywhere. Audio files are auto
 
 Built with Flask (Python), OpenAI Whisper for transcription, and FFmpeg for audio processing. Uses SQLite to store transcription history.
 
-### v1.0.0 (Current)
-- Initial release with full feature set
 Your transcriptions are saved locally and can be exported as text files, JSON, or SRT subtitle format.
 
 ---
