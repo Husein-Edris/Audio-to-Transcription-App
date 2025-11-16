@@ -8,6 +8,7 @@ import whisper
 import ffmpeg
 import tempfile
 import json
+import torch
 import threading
 import time
 import uuid
@@ -20,6 +21,9 @@ app.config['MAX_CONTENT_LENGTH'] = 25 * 1024 * 1024  # 25MB max file size
 # Logging setup
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
+
+# Reduce werkzeug logging verbosity
+logging.getLogger('werkzeug').setLevel(logging.WARNING)
 
 # Allowed file extensions
 ALLOWED_EXTENSIONS = {'.opus', '.m4a', '.ogg', '.mp3', '.wav'}
@@ -153,7 +157,7 @@ def transcribe_audio(file_path, model_size="medium", language=None, progress_tra
         # Optimized parameters for speed and accuracy
         transcribe_options = {
             'verbose': False,
-            'fp16': True,  # Use half precision for speed
+            'fp16': torch.cuda.is_available(),  # Only use FP16 on GPU
             'no_speech_threshold': 0.6,  # Better silence detection
             'temperature': 0.0,  # Deterministic output for better accuracy
             'compression_ratio_threshold': 2.4,  # Better quality detection

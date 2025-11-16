@@ -3,6 +3,21 @@ let selectedFiles = [];
 let isProcessing = false;
 let currentTheme = 'dark';
 
+// Utility function to format time in minutes and seconds
+function formatTime(seconds) {
+    if (!seconds || seconds < 0) return 'N/A';
+    
+    const totalSeconds = Math.round(seconds);
+    const minutes = Math.floor(totalSeconds / 60);
+    const remainingSeconds = totalSeconds % 60;
+    
+    if (minutes > 0) {
+        return `${minutes}m ${remainingSeconds}s`;
+    } else {
+        return `${remainingSeconds}s`;
+    }
+}
+
 // DOM elements
 const dropZone = document.getElementById('drop-zone');
 const fileInput = document.getElementById('file-input');
@@ -186,7 +201,7 @@ function formatFileSize(bytes) {
     const k = 1024;
     const sizes = ['Bytes', 'KB', 'MB', 'GB'];
     const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+    return Math.ceil(bytes / Math.pow(k, i)) + ' ' + sizes[i];
 }
 
 // Transcription process
@@ -341,7 +356,7 @@ function createResultCard(result, index) {
         (confidence >= 80 ? 'confidence-high' : 
          confidence >= 60 ? 'confidence-medium' : 'confidence-low') : '';
     
-    const processingTime = result.processing_time ? result.processing_time.toFixed(2) : 'N/A';
+    const processingTime = formatTime(result.processing_time);
     
     div.innerHTML = `
         <div class="result-header">
@@ -350,7 +365,7 @@ function createResultCard(result, index) {
                 <div class="result-meta">
                     <span>Language: ${result.language || 'Unknown'}</span>
                     ${confidence ? `<span>Confidence: <span class="confidence-indicator ${confidenceClass}">${confidence}%</span></span>` : ''}
-                    <span>Processing: ${processingTime}s</span>
+                    <span>Audio Duration: ${processingTime}</span>
                 </div>
             </div>
             <div class="result-actions">
@@ -413,8 +428,8 @@ function createHistoryItem(item) {
          confidence >= 60 ? 'confidence-medium' : 'confidence-low') : '';
     
     const date = new Date(item.timestamp).toLocaleDateString();
-    const time = new Date(item.timestamp).toLocaleTimeString();
-    const processingTime = item.processing_time ? item.processing_time.toFixed(2) : 'N/A';
+    const time = new Date(item.timestamp).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
+    const processingTime = formatTime(item.processing_time);
     const fileSize = formatFileSize(item.file_size);
     
     div.innerHTML = `
@@ -425,7 +440,7 @@ function createHistoryItem(item) {
                 <span>${date} ${time}</span>
                 <span>Model: ${item.model_used}</span>
                 ${confidence ? `<span>Confidence: <span class="confidence-indicator ${confidenceClass}">${confidence}%</span></span>` : ''}
-                <span>Time: ${processingTime}s</span>
+                <span>Audio Duration: ${processingTime}</span>
                 <span>Size: ${fileSize}</span>
             </div>
         </div>
