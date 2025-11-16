@@ -18,6 +18,32 @@ function formatTime(seconds) {
     }
 }
 
+// Format filename with structured format using dashes and labels
+function formatFilename(filename) {
+    // Extract file extension
+    const extension = filename.split('.').pop().toLowerCase();
+    
+    // Try to extract date/time from WhatsApp format: "WhatsApp Ptt 2025-11-16 at 10.57.26.ogg"
+    const whatsappMatch = filename.match(/(.+?)\s+(\d{4}-\d{2}-\d{2})\s+at\s+(\d{2})\.(\d{2})\.(\d{2})\.(\w+)$/);
+    
+    if (whatsappMatch) {
+        const [, prefix, date, hours, minutes, seconds, ext] = whatsappMatch;
+        
+        // Convert date from YYYY-MM-DD to DD.MM.YYYY
+        const [year, month, day] = date.split('-');
+        const newDate = `${day}.${month}.${year}`;
+        
+        // Format time as HH:MM
+        const newTime = `${hours}:${minutes}`;
+        
+        return `Source: ${prefix} | Time: ${newDate} ${newTime} | Format: ${ext}`;
+    }
+    
+    // For non-WhatsApp files, try to extract any useful info
+    const baseFilename = filename.replace(/\.[^/.]+$/, "");
+    return `Source: ${baseFilename} | Format: ${extension}`;
+}
+
 // DOM elements
 const dropZone = document.getElementById('drop-zone');
 const fileInput = document.getElementById('file-input');
@@ -357,11 +383,12 @@ function createResultCard(result, index) {
          confidence >= 60 ? 'confidence-medium' : 'confidence-low') : '';
     
     const processingTime = formatTime(result.processing_time);
+    const formattedFilename = formatFilename(result.filename);
     
     div.innerHTML = `
         <div class="result-header">
             <div class="result-info">
-                <h4>✅ ${result.filename}</h4>
+                <h4>✅ ${formattedFilename}</h4>
                 <div class="result-meta">
                     <span>Language: ${result.language || 'Unknown'}</span>
                     ${confidence ? `<span>Confidence: <span class="confidence-indicator ${confidenceClass}">${confidence}%</span></span>` : ''}
@@ -431,10 +458,11 @@ function createHistoryItem(item) {
     const time = new Date(item.timestamp).toLocaleTimeString([], {hour: '2-digit', minute: '2-digit'});
     const processingTime = formatTime(item.processing_time);
     const fileSize = formatFileSize(item.file_size);
+    const formattedFilename = formatFilename(item.filename);
     
     div.innerHTML = `
         <div class="history-content">
-            <div class="history-filename">${item.filename}</div>
+            <div class="history-filename">${formattedFilename}</div>
             <div class="history-text">${item.text}</div>
             <div class="history-meta">
                 <span>${date} ${time}</span>
@@ -611,6 +639,7 @@ async function deleteIndividualHistory(id) {
         showToast('Error', `Failed to delete transcription: ${error.message}`, 'error');
     }
 }
+
 
 // Global functions for onclick handlers
 window.removeFile = removeFile;
